@@ -1,0 +1,70 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project version="4">
+  <component name="AutoImportSettings">
+    <option name="autoReloadType" value="SELECTIVE" />
+  </component>
+  <component name="ChangeListManager">
+    <list default="true" id="d293a690-31bc-445d-8c0e-aa75b658c478" name="更改" comment="" />
+    <option name="SHOW_DIALOG" value="false" />
+    <option name="HIGHLIGHT_CONFLICTS" value="true" />
+    <option name="HIGHLIGHT_NON_ACTIVE_CHANGELIST" value="false" />
+    <option name="LAST_RESOLUTION" value="IGNORE" />
+  </component>
+  <component name="Git.Settings">
+    <option name="RECENT_GIT_ROOT_PATH" value="$PROJECT_DIR$" />
+  </component>
+  <component name="ProjectColorInfo">{
+  &quot;associatedIndex&quot;: 1
+}</component>
+  <component name="ProjectId" id="3KXUE4Pj7jMVv1nJYQYGO8jkQfI" />
+  <component name="ProjectViewState">
+    <option name="hideEmptyMiddlePackages" value="true" />
+    <option name="showLibraryContents" value="true" />
+  </component>
+  <component name="PropertiesComponent">{
+  &quot;keyToString&quot;: {
+    &quot;ModuleVcsDetector.initialDetectionPerformed&quot;: &quot;true&quot;,
+    &quot;RunOnceActivity.ShowReadmeOnStart&quot;: &quot;true&quot;,
+    &quot;kotlin-language-version-configured&quot;: &quot;true&quot;,
+    &quot;last_opened_file_path&quot;: &quot;D:/work/project/ecommerce-cs-agent&quot;,
+    &quot;应用程序.main.executor&quot;: &quot;Run&quot;
+  }
+}</component>
+  <component name="RecentsManager">
+    <key name="CopyFile.RECENT_KEYS">
+      <recent name="D:\work\project\ecommerce-cs-agent" />
+    </key>
+  </component>
+  <component name="RunManager">
+    <configuration name="main" type="Application" factoryName="Application">
+      <envs>
+        <env name="OPENAI_API_KEY" value="sk-ws-H.PPYEXME.TwIy.MEUCIQDmoCNheUUkarS5ilskJf7PcFEOM6VwRqk14uvrG83hqgIgHHpq564vSMJg7QWgwbeXUFsgDSa7Rih6UOX-dTubCW8" />
+        <env name="OPENAI_BASE_URL" value="https://dashscope.aliyuncs.com/compatible-mode/v1" />
+        <env name="OPENAI_MODEL" value="qwen3.8-flash" />
+        <env name="export OPENAI_EMBEDDING_MODEL" value="&quot;text-embedding-v3&quot;" />
+      </envs>
+      <option name="MAIN_CLASS_NAME" value="com.csagent.Main" />
+      <module name="ecommerce-cs-agent" />
+      <method v="2">
+        <option name="Make" enabled="true" />
+      </method>
+    </configuration>
+  </component>
+  <component name="SharedIndexes">
+    <attachedChunks>
+      <set>
+        <option value="bundled-jdk-9823dce3aa75-bf35d07a577b-intellij.indexing.shared.core-IU-252.23892.409" />
+      </set>
+    </attachedChunks>
+  </component>
+  <component name="TaskManager">
+    <task active="true" id="Default" summary="默认任务">
+      <changelist id="d293a690-31bc-445d-8c0e-aa75b658c478" name="更改" comment="" />
+      <created>1791703291795</created>
+      <option name="number" value="Default" />
+      <option name="presentableId" value="Default" />
+      <updated>1791703291795</updated>
+    </task>
+    <servers />
+  </component>
+</project>
