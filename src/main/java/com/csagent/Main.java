@@ -92,6 +92,7 @@ public class Main {
                 }
                 case "/reset" -> {
                     agent = createWorkflowAgent(kb, llm);
+                    lastReactTrace.clear();
                     System.out.println("小E：已为您开启新会话，请问有什么可以帮您？");
                     continue;
                 }

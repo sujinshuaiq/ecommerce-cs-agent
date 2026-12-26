@@ -164,12 +164,14 @@ class GreetingNode implements Node {
 }
 
 class HumanNode implements Node {
+    private final ServiceDesk desk = new ServiceDesk();
+
     @Override
     public String name() { return "human"; }
 
     @Override
     public String execute(AgentState state) {
-        state.setAnswer("正在为您转接人工客服，请稍候……（当前排队 2 人）您的问题我已同步给人工客服，无需重复描述。");
+        state.setAnswer(desk.handle(state));
         return null;
     }
 }

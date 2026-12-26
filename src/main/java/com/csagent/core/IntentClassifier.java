@@ -21,7 +21,7 @@ public class IntentClassifier {
 
     static {
         KEYWORDS.put(Intent.HUMAN, List.of(
-                "转人工", "人工客服", "人工服务", "真人", "投诉", "找客服"));
+                "转人工", "人工客服", "人工服务", "真人", "投诉", "找客服", "人工进度", "人工回复"));
         KEYWORDS.put(Intent.RETURN_EXCHANGE, List.of(
                 "退货", "换货", "退款", "退换", "七天无理由", "7天无理由", "返修", "不要了", "退掉", "能退", "可以退"));
         KEYWORDS.put(Intent.LOGISTICS, List.of(
