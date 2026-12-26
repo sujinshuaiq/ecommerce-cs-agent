@@ -53,7 +53,13 @@ public class RefundService {
         if (order == null) {
             return "未查询到订单号 " + orderNo + " 的订单，请核对订单号后重试。";
         }
+        synchronized (order) {
+            return submit(order, reason);
+        }
+    }
 
+    private String submit(Order order, String reason) {
+        String orderNo = order.orderNo;
         RefundTicket existing = MockDatabase.findTicketByOrder(orderNo);
         if (existing != null) {
             return "该订单已存在售后工单 " + existing.ticketId + "（" + existing.type

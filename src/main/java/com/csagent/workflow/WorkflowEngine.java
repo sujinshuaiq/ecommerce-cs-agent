@@ -10,8 +10,7 @@ import java.util.Map;
  * 特性：
  * - 条件路由：每个节点根据执行结果决定走向（意图路由 / 打分路由 / 兜底路由）；
  * - 全链路 Trace：记录每个节点的耗时与走向，/trace 命令可查看，生产对接 OpenTelemetry；
- * - 无状态设计：引擎与节点全部无实例状态，会话数据在 AgentState 中按请求隔离，
- *   天然支持高并发；最大步数保护防止节点路由成环。
+ * - 请求状态由 AgentState 持有，退款确认按会话隔离，最大步数保护防止节点路由成环。
  */
 public class WorkflowEngine {
 

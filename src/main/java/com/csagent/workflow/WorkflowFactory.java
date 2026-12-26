@@ -12,7 +12,7 @@ import com.csagent.service.RefundService;
  * 节点图：
  *   slot_fill → intent ─┬─→ tool_product ─────────→ compose ─→ verify → END
  *                       ├─→ tool_logistics ───────→ compose ─→ verify → END
- *                       ├─→ tool_refund ──────────→ compose ─→ verify → END
+ *                       ├─→ tool_refund → 补全或预览 → END（下一轮在 slot_fill 核对确认）
  *                       ├─→ retrieve → score ─┬─→ compose_rag → verify → END
  *                       │                     └─→ joint_query ─┬─→ compose
  *                       │                                      └─→ fallback → END
@@ -28,13 +28,14 @@ public final class WorkflowFactory {
         ProductService productService = new ProductService();
         LogisticsService logisticsService = new LogisticsService();
         RefundService refundService = new RefundService();
+        RefundConfirmation confirmation = new RefundConfirmation(System::nanoTime);
 
         return new WorkflowEngine("slot_fill")
-                .register(new SlotFillNode(classifier, logisticsService, refundService))
+                .register(new SlotFillNode(classifier, logisticsService, refundService, confirmation))
                 .register(new IntentNode(classifier))
                 .register(new ProductToolNode(productService))
                 .register(new LogisticsToolNode(classifier, logisticsService))
-                .register(new RefundToolNode(classifier, refundService))
+                .register(new RefundToolNode(classifier, refundService, confirmation))
                 .register(new RetrieveNode(kb))
                 .register(new ScoreNode(kb.getThreshold()))
                 .register(new JointQueryNode(classifier, productService, logisticsService))
