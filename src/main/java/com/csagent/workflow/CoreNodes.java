@@ -16,6 +16,7 @@ class SlotFillNode implements Node {
     private final LogisticsService logisticsService;
     private final RefundService refundService;
     private final RefundConfirmation confirmation;
+    private final OrderActions orders = new OrderActions(System::nanoTime);
 
     SlotFillNode(IntentClassifier classifier, LogisticsService logisticsService, RefundService refundService) {
         this(classifier, logisticsService, refundService, new RefundConfirmation(System::nanoTime));
@@ -35,7 +36,11 @@ class SlotFillNode implements Node {
     @Override
     public String execute(AgentState state) {
         RefundService service = state.refundService == null ? refundService : state.refundService;
-        if (confirmation.handle(state, service)) return null;
+        if (confirmation.handle(state, service)) {
+            orders.discard(state.getSession());
+            return null;
+        }
+        if (orders.handle(state, classifier)) return null;
         if (state.getUserInput().startsWith("确认退款")) {
             state.getSession().clearPending();
             state.setIntent(classifier.classify(state.getUserInput()));
@@ -44,6 +49,11 @@ class SlotFillNode implements Node {
             return null;
         }
         PendingSlot pending = state.getSession().getPendingSlot();
+        if (pending == PendingSlot.NONE && state.refundService != null) {
+            // ReAct 仅委托受控操作，其余输入回到原规划器。
+            Intent intent = classifier.classify(state.getUserInput());
+            if (intent != Intent.RETURN_EXCHANGE && intent != Intent.HUMAN) return null;
+        }
         if (pending != PendingSlot.NONE) {
             Intent intent = classifier.classify(state.getUserInput());
             state.setIntent(intent);

@@ -77,11 +77,17 @@ public class ReactAgent {
      * @param trace 输出参数：收集 Thought/Action/Observation 轨迹
      */
     public String run(String userInput, SessionContext ctx, List<String> trace) {
+        String answer = runTurn(userInput, ctx, trace);
+        ctx.addUserMessage(trace.stream().anyMatch(t -> t.equals("[order] CHANGE")) ? "修改地址" : userInput);
+        ctx.addAssistantMessage(answer);
+        return answer;
+    }
+
+    private String runTurn(String userInput, SessionContext ctx, List<String> trace) {
         Intent intent = classifier.classify(userInput);
-        if (intent == Intent.RETURN_EXCHANGE || ctx.getPendingSlot() != SessionContext.PendingSlot.NONE
-                || ctx.getPendingOrderNo() != null || userInput.trim().startsWith("确认退款")) {
-            AgentState state = new AgentState(userInput.trim(), ctx, refunds) {};
-            refundWorkflow.run(state);
+        AgentState state = new AgentState(userInput.trim(), ctx, refunds) {};
+        refundWorkflow.run(state);
+        if (state.getAnswer() != null) {
             trace.addAll(state.getTrace());
             return state.getAnswer();
         }
