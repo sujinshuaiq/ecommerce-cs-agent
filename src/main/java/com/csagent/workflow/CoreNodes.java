@@ -27,64 +27,65 @@ class SlotFillNode implements Node {
 
     @Override
     public String execute(AgentState state) {
-        PendingSlot pending = state.getSession().getPendingSlot();
-        if (pending == PendingSlot.NONE) return "intent";
+        return switch (state.getSession().getPendingSlot()) {
+            case NONE -> "intent";
+            case LOGISTICS_WAIT_ORDER_NO -> fillLogisticsOrder(state);
+            case REFUND_WAIT_ORDER_NO -> fillRefundOrder(state);
+            case REFUND_WAIT_REASON -> fillRefundReason(state);
+        };
+    }
 
-        String input = state.getUserInput();
-        switch (pending) {
-            case LOGISTICS_WAIT_ORDER_NO -> {
-                String orderNo = classifier.extractOrderNo(input);
-                if (orderNo != null) {
-                    state.getSession().clearPending();
-                    state.setIntent(Intent.LOGISTICS);
-                    state.setToolOutput(logisticsService.queryLogistics(orderNo));
-                    return "compose";
-                }
-                if (classifier.classify(input) == Intent.UNKNOWN) {
-                    state.setAnswer("请您提供 5~12 位数字的订单号，我马上为您查询物流。");
-                    return null;
-                }
-            }
-            case REFUND_WAIT_ORDER_NO -> {
-                String orderNo = classifier.extractOrderNo(input);
-                if (orderNo != null) {
-                    state.setOrderNo(orderNo);
-                    String reason = refundService.extractReason(input);
-                    if (reason != null) {
-                        state.getSession().clearPending();
-                        state.setIntent(Intent.RETURN_EXCHANGE);
-                        state.setToolOutput(refundService.applyRefund(orderNo, reason));
-                        return "compose";
-                    }
-                    state.getSession().setPendingSlot(PendingSlot.REFUND_WAIT_REASON);
-                    state.getSession().setPendingOrderNo(orderNo);
-                    state.setAnswer("收到，订单号 " + orderNo + "。请问您申请退换货的原因是什么呢？"
-                            + "（如：质量问题 / 不喜欢 / 拍错了 / 商品破损）");
-                    return null;
-                }
-                if (classifier.classify(input) == Intent.UNKNOWN) {
-                    state.setAnswer("请您提供需要退换货的订单号（5~12 位数字）。");
-                    return null;
-                }
-            }
-            case REFUND_WAIT_REASON -> {
-                String reason = refundService.extractReason(input);
-                if (reason != null) {
-                    String newOrderNo = classifier.extractOrderNo(input);
-                    String orderNo = newOrderNo != null ? newOrderNo : state.getSession().getPendingOrderNo();
-                    state.getSession().clearPending();
-                    state.setIntent(Intent.RETURN_EXCHANGE);
-                    state.setToolOutput(refundService.applyRefund(orderNo, reason));
-                    return "compose";
-                }
-                if (classifier.classify(input) == Intent.UNKNOWN) {
-                    state.setAnswer("请问具体是什么原因呢？（如：质量问题 / 不喜欢 / 拍错了 / 商品破损）");
-                    return null;
-                }
-            }
-            default -> { }
+    private String fillLogisticsOrder(AgentState state) {
+        String orderNo = classifier.extractOrderNo(state.getUserInput());
+        if (orderNo == null) {
+            return repromptOrSwitchTopic(state, "请您提供 5~12 位数字的订单号，我马上为您查询物流。");
         }
-        // 用户没有补全、而是问了别的 → 放弃补全，重新走意图识别
+        state.getSession().clearPending();
+        state.setIntent(Intent.LOGISTICS);
+        state.setToolOutput(logisticsService.queryLogistics(orderNo));
+        return "compose";
+    }
+
+    private String fillRefundOrder(AgentState state) {
+        String input = state.getUserInput();
+        String orderNo = classifier.extractOrderNo(input);
+        if (orderNo == null) {
+            return repromptOrSwitchTopic(state, "请您提供需要退换货的订单号（5~12 位数字）。");
+        }
+        state.setOrderNo(orderNo);
+        String reason = refundService.extractReason(input);
+        if (reason != null) return applyRefund(state, orderNo, reason);
+
+        state.getSession().setPendingSlot(PendingSlot.REFUND_WAIT_REASON);
+        state.getSession().setPendingOrderNo(orderNo);
+        state.setAnswer("收到，订单号 " + orderNo + "。请问您申请退换货的原因是什么呢？"
+                + "（如：质量问题 / 不喜欢 / 拍错了 / 商品破损）");
+        return null;
+    }
+
+    private String fillRefundReason(AgentState state) {
+        String input = state.getUserInput();
+        String reason = refundService.extractReason(input);
+        if (reason == null) {
+            return repromptOrSwitchTopic(state, "请问具体是什么原因呢？（如：质量问题 / 不喜欢 / 拍错了 / 商品破损）");
+        }
+        String newOrderNo = classifier.extractOrderNo(input);
+        String orderNo = newOrderNo != null ? newOrderNo : state.getSession().getPendingOrderNo();
+        return applyRefund(state, orderNo, reason);
+    }
+
+    private String applyRefund(AgentState state, String orderNo, String reason) {
+        state.getSession().clearPending();
+        state.setIntent(Intent.RETURN_EXCHANGE);
+        state.setToolOutput(refundService.applyRefund(orderNo, reason));
+        return "compose";
+    }
+
+    private String repromptOrSwitchTopic(AgentState state, String prompt) {
+        if (classifier.classify(state.getUserInput()) == Intent.UNKNOWN) {
+            state.setAnswer(prompt);
+            return null;
+        }
         state.getSession().clearPending();
         state.addTraceNote(name(), "用户切换话题，放弃槽位补全");
         return "intent";
