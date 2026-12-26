@@ -80,8 +80,11 @@ public class MockDatabase {
         }
     }
 
-    // 商品/订单只读（启动后不再修改），LinkedHashMap 并发读安全；
-    // 工单表运行期有并发写，必须用 ConcurrentHashMap + AtomicInteger
+    // 单买家 CLI 演示。买家由启动环境指定，不接受消息或模型传入的身份。
+    private static final String BUYER = System.getenv().getOrDefault("CS_DEMO_BUYER", "demo-a");
+    private static final Map<String, String> OWNERS = Map.of(
+            "10001", "demo-a", "10002", "demo-a", "10003", "demo-a", "10004", "demo-a",
+            "10005", "demo-b");
     private static final Map<String, Product> PRODUCTS = new LinkedHashMap<>();
     private static final Map<String, Order> ORDERS = new LinkedHashMap<>();
     private static final Map<String, RefundTicket> REFUND_TICKETS = new ConcurrentHashMap<>();
@@ -159,20 +162,16 @@ public class MockDatabase {
     }
 
     public static Order findOrder(String orderNo) {
-        return ORDERS.get(orderNo);
+        return orderNo != null && BUYER.equals(OWNERS.get(orderNo)) ? ORDERS.get(orderNo) : null;
     }
 
     public static RefundTicket findTicketByOrder(String orderNo) {
-        for (RefundTicket t : REFUND_TICKETS.values()) {
-            if (t.orderNo.equals(orderNo)) return t;
-        }
-        return null;
+        return findOrder(orderNo) == null ? null : REFUND_TICKETS.get(orderNo);
     }
 
     public static RefundTicket createTicket(String orderNo, String type, String reason, String status) {
-        String ticketId = "RTN" + refundSeq.incrementAndGet();
-        RefundTicket t = new RefundTicket(ticketId, orderNo, type, reason, status);
-        REFUND_TICKETS.put(ticketId, t);
-        return t;
+        if (findOrder(orderNo) == null) throw new IllegalArgumentException("订单不可用");
+        return REFUND_TICKETS.computeIfAbsent(orderNo, key ->
+                new RefundTicket("RTN" + refundSeq.incrementAndGet(), key, type, reason, status));
     }
 }

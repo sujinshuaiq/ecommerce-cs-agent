@@ -40,21 +40,27 @@ public class SlotFillTest {
         turn(agent, "1234", "请您提供需要退换货的订单号", REFUND_WAIT_ORDER_NO, null);
         turn(agent, "10001", "收到，订单号 10001", REFUND_WAIT_REASON, "10001");
         turn(agent, "嗯", "请问具体是什么原因", REFUND_WAIT_REASON, "10001");
-        turn(agent, "不喜欢", "已为您提交退货退款申请", NONE, null);
+        turn(agent, "不喜欢", "尚未提交", NONE, "10001");
+        check(MockDatabase.findTicketByOrder("10001") == null, "未确认不得生成退货工单");
+        turn(agent, "确认退款", "已为您提交退货退款申请", NONE, null);
         check("不喜欢".equals(MockDatabase.findTicketByOrder("10001").reason), "暂存订单的退货原因");
     }
 
     public void testRefundWithReason() {
         Agent agent = newAgent();
         turn(agent, "我要退款", "请提供需要退换货的订单号", REFUND_WAIT_ORDER_NO, null);
-        turn(agent, "10004 拍错了", "已为您办理仅退款", NONE, null);
+        turn(agent, "10004 拍错了", "尚未提交", NONE, "10004");
+        check(MockDatabase.findOrder("10004").status == MockDatabase.OrderStatus.PAID, "未确认不得退款");
+        turn(agent, "确认退款", "已为您办理仅退款", NONE, null);
+        turn(agent, "确认退款", "没有有效", NONE, null);
         check("拍错".equals(MockDatabase.findTicketByOrder("10004").reason), "同时补全订单号和原因");
     }
 
     public void testChangeOrder() {
         Agent agent = newAgent();
         turn(agent, "退货 10002", "收到，订单号 10002", REFUND_WAIT_REASON, "10002");
-        turn(agent, "改成 10003 不喜欢", "超出七天无理由退货期限", NONE, null);
+        turn(agent, "改成 10003 不喜欢", "尚未提交", NONE, "10003");
+        turn(agent, "确认退款", "超出七天无理由退货期限", NONE, null);
     }
 
     public void testChangeTopic() {
@@ -75,7 +81,8 @@ public class SlotFillTest {
         var agent = new Agent(new WorkflowEngine(node.name()).register(node).seal());
         agent.getContext().setPendingSlot(REFUND_WAIT_REASON);
         agent.getContext().setPendingOrderNo("10002");
-        turn(agent, "破损", "系统繁忙，请稍后再试", NONE, null);
+        turn(agent, "破损", "尚未提交", NONE, "10002");
+        turn(agent, "确认退款", "系统繁忙，请稍后再试", NONE, null);
         check(agent.getLastTrace().stream().anyMatch(line -> line.endsWith("→ EXCEPTION")), "工具异常轨迹");
         String trace = String.join("\n", agent.getLastTrace());
         check(trace.contains("IllegalStateException") && !trace.contains("simulated failure"), "异常轨迹脱敏");

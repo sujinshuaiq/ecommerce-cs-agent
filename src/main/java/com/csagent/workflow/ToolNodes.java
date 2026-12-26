@@ -61,10 +61,12 @@ class RefundToolNode implements Node {
 
     private final IntentClassifier classifier;
     private final RefundService refundService;
+    private final RefundConfirmation confirmation;
 
-    RefundToolNode(IntentClassifier classifier, RefundService refundService) {
+    RefundToolNode(IntentClassifier classifier, RefundService refundService, RefundConfirmation confirmation) {
         this.classifier = classifier;
         this.refundService = refundService;
+        this.confirmation = confirmation;
     }
 
     @Override
@@ -82,15 +84,7 @@ class RefundToolNode implements Node {
             state.setAnswer("可以帮您办理退换货。\n" + RefundService.POLICY + "\n\n请提供需要退换货的订单号：");
             return null;
         }
-        if (reason == null) {
-            state.getSession().setPendingSlot(PendingSlot.REFUND_WAIT_REASON);
-            state.getSession().setPendingOrderNo(orderNo);
-            state.setAnswer("收到，订单号 " + orderNo + "。请问您申请退换货的原因是什么呢？"
-                    + "（如：质量问题 / 不喜欢 / 拍错了 / 商品破损）");
-            return null;
-        }
-        state.setToolOutput(refundService.applyRefund(orderNo, reason));
-        return "compose";
+        return confirmation.prepare(state, orderNo, reason);
     }
 }
 

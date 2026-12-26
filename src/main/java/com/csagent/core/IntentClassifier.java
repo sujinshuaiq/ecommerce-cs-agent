@@ -39,12 +39,27 @@ public class IntentClassifier {
 
     private static final Pattern ORDER_NO_PATTERN =
             Pattern.compile("(?<![A-Za-z0-9])(?:ORD)?(\\d{5,12})(?![A-Za-z0-9])", Pattern.CASE_INSENSITIVE);
+    private static final List<String> REFUND_TIMING = List.of("多久", "几天", "什么时候", "时效", "退到哪里");
+    private static final Pattern RETURN_ELIGIBILITY =
+            Pattern.compile("(?:能不能|可不可以|是否能|是否可以)(?:申请)?[退换]|(?:能|可以)(?:申请)?[退换](?:货|款|换货)?[吗么嘛？?]");
+
+    private boolean isAfterSalesQuestion(String text) {
+        if (RETURN_ELIGIBILITY.matcher(text).find()) return true;
+        if (text.contains("到账") || text.contains("到帐")) return true;
+        if (text.contains("退款") && REFUND_TIMING.stream().anyMatch(text::contains)) return true;
+        boolean returns = text.contains("退货") || text.contains("换货") || text.contains("退换");
+        return returns && (text.contains("运费") || text.contains("邮费"));
+    }
 
     /**
      * 对一句用户输入做意图分类。
      */
     public Intent classify(String userInput) {
         String text = userInput == null ? "" : userInput.toLowerCase();
+
+        // 转人工和售后咨询先于关键词打分，避免订单号、退货原因被当作提交授权。
+        if (KEYWORDS.get(Intent.HUMAN).stream().anyMatch(text::contains)) return Intent.HUMAN;
+        if (isAfterSalesQuestion(text)) return Intent.FAQ;
 
         // 强规则：明确在问"政策/规则/条款/条件"的是知识咨询，走 RAG 而不是业务流程
         // （"退货政策是什么" 是查知识，"我要退货" 才是办业务）

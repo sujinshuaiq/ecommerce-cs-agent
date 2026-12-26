@@ -3,6 +3,7 @@ package com.csagent.workflow;
 import com.csagent.core.Intent;
 import com.csagent.core.SessionContext;
 import com.csagent.rag.VectorStore;
+import com.csagent.service.RefundService;
 
 import java.util.ArrayList;
 import java.util.Collections;
@@ -17,6 +18,7 @@ public class AgentState {
     // ---- 输入 ----
     private final String userInput;
     private final SessionContext session;
+    final RefundService refundService;
 
     // ---- 意图与槽位 ----
     private Intent intent = Intent.UNKNOWN;
@@ -36,8 +38,14 @@ public class AgentState {
     private final List<String> trace = new ArrayList<>();
 
     public AgentState(String userInput, SessionContext session) {
+        this(userInput, session, null);
+    }
+
+    /** ReAct 复用工作流时保留构造时注入的售后服务。 */
+    protected AgentState(String userInput, SessionContext session, RefundService refundService) {
         this.userInput = userInput;
         this.session = session;
+        this.refundService = refundService;
     }
 
     public String getUserInput() { return userInput; }
