@@ -70,7 +70,7 @@ public class WorkflowEngine {
                 // 节点级容错：任何节点失败都不让对话崩掉，走兜底话术
                 long elapsedMs = (System.nanoTime() - t0) / 1_000_000;
                 state.addTrace(node.name(), elapsedMs, "EXCEPTION");
-                state.addTraceNote(node.name(), "异常：" + e.getMessage());
+                state.addTraceNote(node.name(), "异常：" + e.getClass().getSimpleName());
                 state.setAnswer(FALLBACK_ANSWER);
                 recordTotalElapsed(state, runStart);
                 return;

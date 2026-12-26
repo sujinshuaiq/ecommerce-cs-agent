@@ -81,7 +81,8 @@ public class KnowledgeBaseService {
         this.chunkCount = entries.size();
         this.ready = true;
         System.out.printf("[知识库] 索引构建完成：%d 篇文档 → %d 个文本块 → %d 条向量（%s，相关度阈值 %.2f），耗时 %d ms%n",
-                docCount, chunkCount, store.size(), embedding.name(), threshold,
+                docCount, chunkCount, store.size(), embedding instanceof OpenAiEmbeddingClient
+                        ? "OpenAI 兼容向量接口" : embedding.name(), threshold,
                 System.currentTimeMillis() - t0);
     }
 

@@ -7,6 +7,9 @@ import java.net.http.HttpResponse;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.concurrent.ExecutionException;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
 
 /**
  * 真实 Embedding API 客户端（OpenAI 兼容 /embeddings 接口）。
@@ -25,10 +28,13 @@ public class OpenAiEmbeddingClient implements EmbeddingClient {
             .connectTimeout(Duration.ofSeconds(10)).build();
 
     public OpenAiEmbeddingClient() {
-        this.apiKey = com.csagent.llm.EnvConfig.get("OPENAI_API_KEY");
-        String url = com.csagent.llm.EnvConfig.get("OPENAI_BASE_URL");
+        this(com.csagent.llm.EnvConfig.get("OPENAI_API_KEY"), com.csagent.llm.EnvConfig.get("OPENAI_BASE_URL"),
+                com.csagent.llm.EnvConfig.get("OPENAI_EMBEDDING_MODEL"));
+    }
+
+    OpenAiEmbeddingClient(String apiKey, String url, String m) {
+        this.apiKey = apiKey;
         this.baseUrl = (url == null || url.isBlank()) ? "https://api.openai.com/v1" : url;
-        String m = com.csagent.llm.EnvConfig.get("OPENAI_EMBEDDING_MODEL");
         this.model = (m == null || m.isBlank()) ? "text-embedding-3-small" : m;
     }
 
@@ -50,22 +56,34 @@ public class OpenAiEmbeddingClient implements EmbeddingClient {
                     .header("Authorization", "Bearer " + apiKey)
                     .POST(HttpRequest.BodyPublishers.ofString(body))
                     .build();
-            HttpResponse<String> resp = http.send(req, HttpResponse.BodyHandlers.ofString());
+            var pending = http.sendAsync(req, HttpResponse.BodyHandlers.ofString());
+            HttpResponse<String> resp;
+            try {
+                resp = pending.get(req.timeout().orElseThrow().toMillis(), TimeUnit.MILLISECONDS);
+            } catch (TimeoutException | InterruptedException e) {
+                pending.cancel(true);
+                throw e;
+            }
             if (resp.statusCode() == 200) {
                 float[] v = parseEmbedding(resp.body());
-                if (v != null) return v;
+                if (v != null && v.length > 0) return v;
+                disableRemote("无效向量");
+            } else {
+                disableRemote("HTTP " + resp.statusCode());
             }
-            // 打印服务端返回内容（前 200 字符）便于定位，随后熔断
-            String detail = resp.body() == null ? "" : resp.body().substring(0, Math.min(200, resp.body().length()));
-            System.err.println("[Embedding] 远程调用失败 HTTP " + resp.statusCode()
-                    + "：" + detail + "\n[Embedding] 已熔断远程 Embedding，后续全部使用离线向量（不影响对话功能）");
-            remoteBroken = true;
-        } catch (Exception e) {
-            System.err.println("[Embedding] 远程调用异常：" + e.getMessage()
-                    + "\n[Embedding] 已熔断远程 Embedding，后续全部使用离线向量（不影响对话功能）");
-            remoteBroken = true;
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            System.err.println("[Embedding] 调用中断，本次使用离线向量");
+        } catch (TimeoutException | ExecutionException | RuntimeException e) {
+            Throwable cause = e instanceof ExecutionException ? e.getCause() : e;
+            disableRemote(cause.getClass().getSimpleName());
         }
         return fallback.embed(text);
+    }
+
+    private void disableRemote(String reason) {
+        remoteBroken = true;
+        System.err.println("[Embedding] " + reason + "，已熔断，后续使用离线向量");
     }
 
     @Override
@@ -100,7 +118,10 @@ public class OpenAiEmbeddingClient implements EmbeddingClient {
         List<Float> values = new ArrayList<>(parts.length);
         for (String p : parts) {
             p = p.trim();
-            if (!p.isEmpty()) values.add(Float.parseFloat(p));
+            if (p.isEmpty()) return null;
+            float value = Float.parseFloat(p);
+            if (!Float.isFinite(value)) return null;
+            values.add(value);
         }
         float[] v = new float[values.size()];
         for (int i = 0; i < v.length; i++) v[i] = values.get(i);
