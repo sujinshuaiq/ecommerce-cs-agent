@@ -84,7 +84,7 @@ public class MockDatabase {
     private static final String BUYER = System.getenv().getOrDefault("CS_DEMO_BUYER", "demo-a");
     private static final Map<String, String> OWNERS = Map.of(
             "10001", "demo-a", "10002", "demo-a", "10003", "demo-a", "10004", "demo-a",
-            "10005", "demo-b");
+            "10005", "demo-b", "10006", "demo-a");
     private static final Map<String, Product> PRODUCTS = new LinkedHashMap<>();
     private static final Map<String, Order> ORDERS = new LinkedHashMap<>();
     private static final Map<String, RefundTicket> REFUND_TICKETS = new ConcurrentHashMap<>();
@@ -147,6 +147,8 @@ public class MockDatabase {
                 List.of("09-15 11:20 已签收，签收人：快递柜")));
         ORDERS.put("10004", new Order("10004", "P1004", OrderStatus.PAID,
                 null, null, null, new ArrayList<>()));
+        ORDERS.put("10006", new Order("10006", "P1002", OrderStatus.PAID,
+                null, null, null, List.of()));
         ORDERS.put("10005", new Order("10005", "P2001", OrderStatus.SHIPPED,
                 "顺丰速运", "SF13800000005", null,
                 List.of("09-29 15:02 商家已发货",

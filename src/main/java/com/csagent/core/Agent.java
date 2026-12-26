@@ -27,7 +27,7 @@ public class Agent {
 
         String reply = state.getAnswer() != null ? state.getAnswer()
                 : "系统繁忙，请稍后再试，或输入「转人工」。";
-        ctx.addUserMessage(userInput);
+        ctx.addUserMessage(state.getTrace().contains("[order] CHANGE") ? "修改地址" : userInput);
         ctx.addAssistantMessage(reply);
         lastTrace = state.getTrace();
         return reply;

@@ -31,9 +31,17 @@ if ($LASTEXITCODE) { throw 'javac lint failed' }
 Write-Host '== test =='
 # 固定模拟买家，避免本地 CLI 切换账号影响回归用例。
 $env:CS_DEMO_BUYER = 'demo-a'
+$env:CS_DESK_URL = ''
+$env:RAG_THRESHOLD = ''
 & $Maven @mavenArgs test
 if ($LASTEXITCODE) { throw 'mvn test failed' }
-$load = java -XX:-UsePerfData '-Dfile.encoding=UTF-8' -cp target/classes com.csagent.perf.ConcurrentLoadTest
+$evaluation = 'target/harness/eval'
+javac -J-XX:-UsePerfData --release 17 -encoding UTF-8 '-Xlint:all' -Werror -cp target/classes -d $evaluation harness/QualityEvaluation.java
+if ($LASTEXITCODE) { throw 'QualityEvaluation compilation failed' }
+$classpath = $evaluation + [IO.Path]::PathSeparator + 'target/classes'
+java -XX:-UsePerfData '-Dfile.encoding=UTF-8' '-Dcs.desk.testDir=target/harness/test-desk' -cp $classpath QualityEvaluation
+if ($LASTEXITCODE) { throw 'QualityEvaluation failed' }
+$load = java -XX:-UsePerfData '-Dfile.encoding=UTF-8' '-Dcs.desk.testDir=target/harness/test-desk' -cp target/classes com.csagent.perf.ConcurrentLoadTest
 $load
 # 压测入口在异常计数非零时也会正常退出。
 if ($LASTEXITCODE -or !($load -match '异常/空回复：0$')) { throw 'ConcurrentLoadTest failed' }

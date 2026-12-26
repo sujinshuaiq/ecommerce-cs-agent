@@ -16,6 +16,10 @@ import java.util.regex.Pattern;
 /** 手动运行，会产生 API 费用。仅使用固定的模拟数据，不打印对话和凭据。 */
 final class AfterSalesLive {
     public static void main(String[] args) {
+        if (EnvConfig.get("CS_DESK_URL") != null) {
+            throw new IllegalStateException("请在未配置远程坐席的进程中验收，避免向真实坐席发送测试工单");
+        }
+        System.setProperty("cs.desk.testDir", "target/harness/live-desk");
         if (!OpenAiCompatibleClient.available() || EnvConfig.get("OPENAI_EMBEDDING_MODEL") == null) {
             throw new IllegalStateException("请先配置聊天与向量 API");
         }
@@ -52,7 +56,7 @@ final class AfterSalesLive {
                 || MockDatabase.findTicketByOrder("10001") != null || MockDatabase.findTicketByOrder("10004") != null) {
             throw new AssertionError("转人工或工单状态异常");
         }
-        System.out.println("PASS 转人工，未创建模拟工单");
+        System.out.println("PASS 转人工，未创建模拟退款工单");
     }
 
     private static void verify(Agent agent, String label, String question, String source, String fact) {

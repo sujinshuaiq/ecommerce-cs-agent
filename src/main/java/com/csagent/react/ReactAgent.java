@@ -77,16 +77,23 @@ public class ReactAgent {
      * @param trace 输出参数：收集 Thought/Action/Observation 轨迹
      */
     public String run(String userInput, SessionContext ctx, List<String> trace) {
+        int start = trace.size();
+        String answer = runTurn(userInput, ctx, trace);
+        ctx.addUserMessage(trace.subList(start, trace.size()).contains("[order] CHANGE") ? "修改地址" : userInput);
+        ctx.addAssistantMessage(answer);
+        return answer;
+    }
+
+    private String runTurn(String userInput, SessionContext ctx, List<String> trace) {
         Intent intent = classifier.classify(userInput);
-        if (intent == Intent.RETURN_EXCHANGE || ctx.getPendingSlot() != SessionContext.PendingSlot.NONE
-                || ctx.getPendingOrderNo() != null || userInput.trim().startsWith("确认退款")) {
-            AgentState state = new AgentState(userInput.trim(), ctx, refunds) {};
-            refundWorkflow.run(state);
+        AgentState state = new AgentState(userInput.trim(), ctx, refunds) {};
+        refundWorkflow.run(state);
+        if (state.getAnswer() != null) {
             trace.addAll(state.getTrace());
             return state.getAnswer();
         }
         // 人工与政策咨询走只读路径，模型仅基于检索结果生成答案。
-        boolean allowPlanning = realLlm && intent != Intent.HUMAN && intent != Intent.FAQ;
+        boolean allowPlanning = realLlm && intent != Intent.HUMAN && intent != Intent.FAQ && intent != Intent.PRE_SALE;
         String observation = null;
         for (int i = 1; i <= MAX_ITERATIONS; i++) {
             Action action = plan(userInput, observation, allowPlanning, trace);
@@ -105,8 +112,10 @@ public class ReactAgent {
                 return "系统繁忙，请稍后再试，或输入「转人工」由人工客服为您服务。";
             }
             trace.add("[react] 第" + i + "轮：已收到工具结果");
+            if ("search_product".equals(action.toolName())
+                    && (observation.startsWith("现货推荐") || observation.startsWith("商品对比"))) return observation;
         }
-        return "问题较复杂，已为您转人工客服跟进处理。";
+        return "暂时无法完成，请输入「转人工」登记工单。";
     }
 
     // ---------------- 规划器 ----------------

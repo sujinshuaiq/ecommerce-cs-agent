@@ -139,13 +139,20 @@ public class OpenAiCompatibleClient implements LlmClient {
         if (Thread.currentThread().isInterrupted()) throw new InterruptedException();
         if (deadline - System.nanoTime() <= 0) throw new TimeoutException();
         var pending = http.sendAsync(request, HttpResponse.BodyHandlers.ofString());
+        HttpResponse<String> result = null;
         try {
-            return pending.get(deadline - System.nanoTime(), TimeUnit.NANOSECONDS);
+            result = pending.get(deadline - System.nanoTime(), TimeUnit.NANOSECONDS);
+            return result;
         } catch (TimeoutException | InterruptedException e) {
             pending.cancel(true);
             throw e;
+        } finally {
+            onResponse(result == null ? 0 : result.statusCode(), result == null ? "" : result.body());
         }
     }
+
+    /** 可选用量统计。实现方仅提取 usage，不记录原始响应。 */
+    protected void onResponse(int status, String body) {}
 
     @Override
     public String modelName() {
