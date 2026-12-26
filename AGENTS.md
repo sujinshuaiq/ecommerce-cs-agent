@@ -17,7 +17,7 @@ pwsh -NoProfile -File ./harness/verify.ps1
 可用 `-Maven '完整的 mvn.cmd 路径'` 指定 IDEA 内置 Maven。首次运行可能需要下载构建插件到 `target/harness/m2`，缓存齐全后可加 `-Offline`。脚本按顺序执行以下检查，任一步失败即停止。
 
 1. **lint** 用 `javac --release 17 -encoding UTF-8 -Xlint:all,-auxiliaryclass -Werror` 编译全部源码。现有工作流按文件聚合包私有节点，因此只排除辅助类告警。
-2. **test** 执行 `mvn test`、`SlotFillChecks` 和 `ConcurrentLoadTest`。前者负责编译，两个独立 Java 入口由脚本显式运行。压测必须零异常、零空回复，随机消息数和耗时不作阈值。
+2. **test** 执行 `mvn test`，确认测试数大于零且无失败、错误或跳过。Surefire 自动运行 `*Test` 类的 `public void test*()` 方法。脚本随后独立运行 `ConcurrentLoadTest`，必须零异常、零空回复，随机消息数和耗时不作阈值。
 3. **build** 执行 `mvn package`，生成 `target/ecommerce-cs-agent-1.0.0.jar`。
 
 基线失败先报告并排除原因，再改代码。修改后失败只修复或撤销本轮改动并重跑。交付时列出基线与最终结果、`git diff --stat`、未跟踪的新文件、关键变化与遗留风险。

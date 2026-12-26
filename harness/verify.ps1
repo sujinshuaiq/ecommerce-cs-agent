@@ -23,9 +23,6 @@ if ($LASTEXITCODE) { throw 'javac lint failed' }
 Write-Host '== test =='
 & $Maven @mavenArgs test
 if ($LASTEXITCODE) { throw 'mvn test failed' }
-$classpath = 'target/test-classes' + [IO.Path]::PathSeparator + 'target/classes'
-java -XX:-UsePerfData '-Dfile.encoding=UTF-8' -cp $classpath com.csagent.workflow.SlotFillChecks
-if ($LASTEXITCODE) { throw 'SlotFillChecks failed' }
 $load = java -XX:-UsePerfData '-Dfile.encoding=UTF-8' -cp target/classes com.csagent.perf.ConcurrentLoadTest
 $load
 # 压测入口在异常计数非零时也会正常退出。

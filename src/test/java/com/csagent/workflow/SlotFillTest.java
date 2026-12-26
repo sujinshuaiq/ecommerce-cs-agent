@@ -15,21 +15,16 @@ import java.util.Objects;
 
 import static com.csagent.core.SessionContext.PendingSlot.*;
 
-/** 由 harness/verify.ps1 在独立 JVM 中运行，不依赖 -ea 或测试框架。 */
-final class SlotFillChecks {
-    public static void main(String[] args) {
+/** Surefire 自动发现 public void test*()，无需额外测试依赖或 -ea。 */
+public class SlotFillTest {
+    private static Agent newAgent() {
         var kb = new KnowledgeBaseService(new HashEmbeddingClient());
         kb.buildIndex();
-        logistics(Main.createWorkflowAgent(kb, new MockLlmClient()));
-        refundInStages(Main.createWorkflowAgent(kb, new MockLlmClient()));
-        refundWithReason(Main.createWorkflowAgent(kb, new MockLlmClient()));
-        changeOrder(Main.createWorkflowAgent(kb, new MockLlmClient()));
-        changeTopic(Main.createWorkflowAgent(kb, new MockLlmClient()));
-        toolFailure();
-        System.out.println("SlotFillChecks passed: 6 scenarios");
+        return Main.createWorkflowAgent(kb, new MockLlmClient());
     }
 
-    private static void logistics(Agent agent) {
+    public void testLogistics() {
+        Agent agent = newAgent();
         turn(agent, "查物流", "请提供您的订单号", LOGISTICS_WAIT_ORDER_NO, null);
         for (String invalid : new String[]{"   ", "1234", "1234567890123", "A10002"}) {
             turn(agent, invalid, "请您提供 5~12 位数字的订单号", LOGISTICS_WAIT_ORDER_NO, null);
@@ -39,7 +34,8 @@ final class SlotFillChecks {
         turn(agent, "123456789012", "未查询到订单号 123456789012", NONE, null);
     }
 
-    private static void refundInStages(Agent agent) {
+    public void testRefundInStages() {
+        Agent agent = newAgent();
         turn(agent, "我要退货", "请提供需要退换货的订单号", REFUND_WAIT_ORDER_NO, null);
         turn(agent, "1234", "请您提供需要退换货的订单号", REFUND_WAIT_ORDER_NO, null);
         turn(agent, "10001", "收到，订单号 10001", REFUND_WAIT_REASON, "10001");
@@ -48,24 +44,27 @@ final class SlotFillChecks {
         check("不喜欢".equals(MockDatabase.findTicketByOrder("10001").reason), "暂存订单的退货原因");
     }
 
-    private static void refundWithReason(Agent agent) {
+    public void testRefundWithReason() {
+        Agent agent = newAgent();
         turn(agent, "我要退款", "请提供需要退换货的订单号", REFUND_WAIT_ORDER_NO, null);
         turn(agent, "10004 拍错了", "已为您办理仅退款", NONE, null);
         check("拍错".equals(MockDatabase.findTicketByOrder("10004").reason), "同时补全订单号和原因");
     }
 
-    private static void changeOrder(Agent agent) {
+    public void testChangeOrder() {
+        Agent agent = newAgent();
         turn(agent, "退货 10002", "收到，订单号 10002", REFUND_WAIT_REASON, "10002");
         turn(agent, "改成 10003 不喜欢", "超出七天无理由退货期限", NONE, null);
     }
 
-    private static void changeTopic(Agent agent) {
+    public void testChangeTopic() {
+        Agent agent = newAgent();
         turn(agent, "退货 10002", "收到，订单号 10002", REFUND_WAIT_REASON, "10002");
         turn(agent, "查物流", "请提供您的订单号", LOGISTICS_WAIT_ORDER_NO, null);
         turn(agent, "转人工", "正在为您转接人工客服", NONE, null);
     }
 
-    private static void toolFailure() {
+    public void testToolFailure() {
         var refunds = new RefundService() {
             @Override
             public String applyRefund(String orderNo, String reason) {
