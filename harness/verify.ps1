@@ -41,7 +41,7 @@ if ($LASTEXITCODE) { throw 'QualityEvaluation compilation failed' }
 $classpath = $evaluation + [IO.Path]::PathSeparator + 'target/classes'
 java -XX:-UsePerfData '-Dfile.encoding=UTF-8' '-Dcs.desk.testDir=target/harness/test-desk' -cp $classpath QualityEvaluation
 if ($LASTEXITCODE) { throw 'QualityEvaluation failed' }
-$load = java -XX:-UsePerfData '-Dfile.encoding=UTF-8' -cp target/classes com.csagent.perf.ConcurrentLoadTest
+$load = java -XX:-UsePerfData '-Dfile.encoding=UTF-8' '-Dcs.desk.testDir=target/harness/test-desk' -cp target/classes com.csagent.perf.ConcurrentLoadTest
 $load
 # 压测入口在异常计数非零时也会正常退出。
 if ($LASTEXITCODE -or !($load -match '异常/空回复：0$')) { throw 'ConcurrentLoadTest failed' }
