@@ -16,6 +16,14 @@ $mavenArgs = @('-B', '-ntp', "-Dmaven.repo.local=$temp/m2", "-Dmaven.repo.local.
 if ($Offline) { $mavenArgs += '-o' }
 
 Write-Host '== lint =='
+if (Test-Path -LiteralPath .git) {
+    # 只检查 Git 索引，避免读取本地运行配置或将命中内容写入终端。
+    $blocked = git ls-files -- .idea/workspace.xml .env '.env.*' ':(exclude).env.example'
+    if ($LASTEXITCODE -or $blocked) { throw '请检查 Git 索引，不得跟踪本地工作区配置或环境文件。' }
+    git grep --cached -q -I -E 'sk-[[:alnum:]_-]{20,}' --
+    if ($LASTEXITCODE -eq 0) { throw 'Git 索引中疑似包含模型密钥，已停止验收。' }
+    if ($LASTEXITCODE -ne 1) { throw 'Git 索引检查失败。' }
+}
 $sources = (Get-ChildItem -Path src -Recurse -File -Filter *.java).FullName
 javac -J-XX:-UsePerfData --release 17 -encoding UTF-8 '-Xlint:all,-auxiliaryclass' -Werror -d target/harness/lint @sources
 if ($LASTEXITCODE) { throw 'javac lint failed' }
