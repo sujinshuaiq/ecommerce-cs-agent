@@ -77,8 +77,9 @@ public class ReactAgent {
      * @param trace 输出参数：收集 Thought/Action/Observation 轨迹
      */
     public String run(String userInput, SessionContext ctx, List<String> trace) {
+        int start = trace.size();
         String answer = runTurn(userInput, ctx, trace);
-        ctx.addUserMessage(trace.stream().anyMatch(t -> t.equals("[order] CHANGE")) ? "修改地址" : userInput);
+        ctx.addUserMessage(trace.subList(start, trace.size()).contains("[order] CHANGE") ? "修改地址" : userInput);
         ctx.addAssistantMessage(answer);
         return answer;
     }

@@ -21,7 +21,8 @@ final class OrderActions {
     private record Step(Task task, String number, String address, long time) {}
     private static final long TTL = Duration.ofMinutes(5).toNanos();
     private static final Pattern STATUS = Pattern.compile(
-            "(退款|退货|售后|工单).{0,8}(进度|状态|到哪了|退了吗|处理到哪|成功了吗)|查(?:询)?(?:一下)?(?:我的)?(?:退款|售后|工单)$");
+            "(退款|退货|售后|工单).{0,8}(进度|状态|到哪了|退了吗|处理到哪|成功了吗)"
+                    + "|查(?:询)?(?:一下)?(?:我的)?(?:退款|售后|工单)(?:\\s*(?i:ORD)?\\d{5,12})?$");
     private static final Pattern CANCEL = Pattern.compile("取消(?:这笔|我的|该)?订单|撤销订单|订单.{0,15}取消");
     private static final Pattern CHANGE = Pattern.compile("(?:改|修改|更改|变更|换)(?:一下)?(?:收货|配送)?地址|地址改成");
     private static final Pattern VIEW = Pattern.compile("查(?:看|询)?(?:收货|配送)?地址");
@@ -68,13 +69,19 @@ final class OrderActions {
             number = previous.number();
             address = input;
         }
+        if (task == null && ADDRESS.matcher(input).matches()) {
+            session.clearPending();
+            state.addTraceNote("order", Task.CHANGE.name());
+            state.setAnswer("未匹配到待填写地址的订单，请先输入「改地址 + 订单号」。");
+            return true;
+        }
         if (task == null) return false;
         session.clearPending();
+        state.addTraceNote("order", task.name());
         if (expired && detect(input) == null) {
             state.setAnswer("操作已过期，请重新发起。");
             return true;
         }
-        state.addTraceNote("order", task.name());
         if (number == null) {
             remember(session, task, null, null);
             state.setAnswer("请提供需要操作的订单号（5~12 位数字）。");

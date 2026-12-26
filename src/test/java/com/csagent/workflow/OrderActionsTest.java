@@ -41,6 +41,7 @@ public class OrderActionsTest {
         check(agent.chat("确认取消订单").contains("没有有效"));
         String progress = agent.chat("查退款进度 10006");
         check(progress.contains("退款中") && progress.contains(MockDatabase.findTicketByOrder("10006").ticketId));
+        check(progress.equals(agent.chat("查询退款 ORD10006")));
     }
 
     public void testOwnershipShippingAndExpiredConfirmation() {
@@ -67,6 +68,17 @@ public class OrderActionsTest {
         check(agent.run("退款进度", ctx, new ArrayList<>()).contains("订单号"));
         check(agent.run("10005", ctx, new ArrayList<>()).contains("未找到"));
         check(agent.run("取消订单 10002", ctx, new ArrayList<>()).contains("未修改"));
+    }
+
+    public void testUnsolicitedAddressAndReusedTrace() {
+        var agent = new ReactAgent(new MockLlmClient(), new ProductService(), new LogisticsService(),
+                new RefundService(), new KnowledgeBaseService(new HashEmbeddingClient()));
+        var ctx = new SessionContext();
+        var trace = new ArrayList<String>();
+        check(agent.run("北京市海淀区示例路33号", ctx, trace).contains("请先输入"));
+        agent.run("退款进度 10005", ctx, trace);
+        check(ctx.getHistory().stream().noneMatch(m -> m.getContent().contains("示例路")));
+        check(ctx.getHistory().stream().anyMatch(m -> m.getContent().equals("退款进度 10005")));
     }
 
     private static void check(boolean value) {
