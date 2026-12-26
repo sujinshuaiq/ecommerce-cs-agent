@@ -92,7 +92,7 @@ public class ReactAgent {
             return state.getAnswer();
         }
         // 人工与政策咨询走只读路径，模型仅基于检索结果生成答案。
-        boolean allowPlanning = realLlm && intent != Intent.HUMAN && intent != Intent.FAQ;
+        boolean allowPlanning = realLlm && intent != Intent.HUMAN && intent != Intent.FAQ && intent != Intent.PRE_SALE;
         String observation = null;
         for (int i = 1; i <= MAX_ITERATIONS; i++) {
             Action action = plan(userInput, observation, allowPlanning, trace);
@@ -111,6 +111,8 @@ public class ReactAgent {
                 return "系统繁忙，请稍后再试，或输入「转人工」由人工客服为您服务。";
             }
             trace.add("[react] 第" + i + "轮：已收到工具结果");
+            if ("search_product".equals(action.toolName())
+                    && (observation.startsWith("现货推荐") || observation.startsWith("商品对比"))) return observation;
         }
         return "暂时无法完成，请输入「转人工」登记工单。";
     }

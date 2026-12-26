@@ -42,6 +42,8 @@ public class ProductService {
      * 售前检索主入口：直接接收用户原始问句，返回可拼入回复的查询结果。
      */
     public String searchByUserInput(String userInput) {
+        String guide = ShoppingGuide.answer(userInput);
+        if (guide != null) return guide;
         if (isGenericQuery(userInput)) {
             return formatProducts(MockDatabase.allProducts(), "本店在售商品");
         }
