@@ -9,6 +9,9 @@ import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.time.Duration;
 import java.util.List;
+import java.util.concurrent.ExecutionException;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
 import java.util.stream.Collectors;
 
 /**
@@ -23,19 +26,25 @@ import java.util.stream.Collectors;
  */
 public class OpenAiCompatibleClient implements LlmClient {
 
+    private static final Duration RETRY_DELAY = Duration.ofMillis(200);
     private final String apiKey;
     private final String baseUrl;
     private final String model;
+    private final Duration timeout;
     private final MockLlmClient fallback = new MockLlmClient();
     private final HttpClient http = HttpClient.newBuilder()
             .connectTimeout(Duration.ofSeconds(10))
             .build();
 
     public OpenAiCompatibleClient() {
-        this.apiKey = EnvConfig.get("OPENAI_API_KEY");
-        String url = EnvConfig.get("OPENAI_BASE_URL");
+        this(EnvConfig.get("OPENAI_API_KEY"), EnvConfig.get("OPENAI_BASE_URL"),
+                EnvConfig.get("OPENAI_MODEL"), Duration.ofSeconds(30));
+    }
+
+    OpenAiCompatibleClient(String apiKey, String url, String m, Duration timeout) {
+        this.apiKey = apiKey;
+        this.timeout = timeout;
         this.baseUrl = (url == null || url.isBlank()) ? "https://api.openai.com/v1" : url;
-        String m = EnvConfig.get("OPENAI_MODEL");
         this.model = (m == null || m.isBlank()) ? "gpt-4o-mini" : m;
     }
 
@@ -91,20 +100,51 @@ public class OpenAiCompatibleClient implements LlmClient {
         try {
             HttpRequest req = HttpRequest.newBuilder()
                     .uri(URI.create(baseUrl + "/chat/completions"))
-                    .timeout(Duration.ofSeconds(30))
+                    .timeout(timeout)
                     .header("Content-Type", "application/json")
                     .header("Authorization", "Bearer " + apiKey)
                     .POST(HttpRequest.BodyPublishers.ofString(body))
                     .build();
-            HttpResponse<String> resp = http.send(req, HttpResponse.BodyHandlers.ofString());
-            if (resp.statusCode() == 200) {
-                return extractContent(resp.body());
+            long deadline = System.nanoTime() + timeout.toNanos();
+            HttpResponse<String> resp = send(req, deadline);
+            int status = resp.statusCode();
+            // 仅重试明确的网关/服务暂不可用响应，不重放超时或被限流的请求。
+            if ((status == 502 || status == 503 || status == 504)
+                    && resp.headers().firstValue("Retry-After").isEmpty()
+                    && deadline - System.nanoTime() > RETRY_DELAY.toNanos()) {
+                System.err.println("[LLM] HTTP " + status + "，即将重试一次");
+                Thread.sleep(RETRY_DELAY.toMillis());
+                resp = send(req, deadline);
             }
-            System.err.println("[LLM] 调用失败 HTTP " + resp.statusCode() + "，已降级为离线模式");
-        } catch (Exception e) {
-            System.err.println("[LLM] 调用异常：" + e.getMessage() + "，已降级为离线模式");
+            if (resp.statusCode() == 200) {
+                String content = extractContent(resp.body());
+                if (content != null && !content.isBlank()) return content;
+                System.err.println("[LLM] 响应缺少有效内容，已降级为离线模式");
+            } else {
+                System.err.println("[LLM] 调用失败 HTTP " + resp.statusCode() + "，已降级为离线模式");
+            }
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            System.err.println("[LLM] 调用中断，已降级为离线模式");
+        } catch (TimeoutException | ExecutionException | RuntimeException e) {
+            Throwable cause = e instanceof ExecutionException ? e.getCause() : e;
+            System.err.println("[LLM] 调用异常：" + cause.getClass().getSimpleName() + "，已降级为离线模式");
         }
         return null;
+    }
+
+    // 两次请求、退避和响应体读取共用同一个时限。
+    private HttpResponse<String> send(HttpRequest request, long deadline)
+            throws ExecutionException, TimeoutException, InterruptedException {
+        if (Thread.currentThread().isInterrupted()) throw new InterruptedException();
+        if (deadline - System.nanoTime() <= 0) throw new TimeoutException();
+        var pending = http.sendAsync(request, HttpResponse.BodyHandlers.ofString());
+        try {
+            return pending.get(deadline - System.nanoTime(), TimeUnit.NANOSECONDS);
+        } catch (TimeoutException | InterruptedException e) {
+            pending.cancel(true);
+            throw e;
+        }
     }
 
     @Override
@@ -142,8 +182,10 @@ public class OpenAiCompatibleClient implements LlmClient {
         int keyIdx = json.indexOf("\"content\"", idx);
         if (keyIdx < 0) return null;
         int colon = json.indexOf(':', keyIdx);
-        int start = json.indexOf('"', colon + 1);
-        if (start < 0) return null;
+        if (colon < 0) return null;
+        int start = colon + 1;
+        while (start < json.length() && Character.isWhitespace(json.charAt(start))) start++;
+        if (start == json.length() || json.charAt(start) != '"') return null;
         StringBuilder sb = new StringBuilder();
         for (int i = start + 1; i < json.length(); i++) {
             char c = json.charAt(i);

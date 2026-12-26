@@ -54,13 +54,12 @@ public class Main {
         kb.buildIndex();
 
         // ---- ② 装配 LLM ----
-        String apiKey = com.csagent.llm.EnvConfig.get("OPENAI_API_KEY");
-        System.out.println("[环境] OPENAI_API_KEY：" + (apiKey == null ? "未配置（离线模式）"
-                : "已配置 " + apiKey.substring(0, Math.min(6, apiKey.length())) + "****"));
-        LlmClient llm = OpenAiCompatibleClient.available()
+        boolean online = OpenAiCompatibleClient.available();
+        System.out.println("[环境] OPENAI_API_KEY：" + (online ? "已配置" : "未配置（离线模式）"));
+        LlmClient llm = online
                 ? new OpenAiCompatibleClient()
                 : new MockLlmClient();
-        System.out.println("[模型] " + llm.modelName());
+        System.out.println("[模型] " + (online ? "OpenAI 兼容接口" : llm.modelName()));
 
         // ---- ③ 装配引擎 ----
         String engineMode = System.getenv().getOrDefault("AGENT_ENGINE", "workflow");

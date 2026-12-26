@@ -78,10 +78,14 @@ public class ReactAgent {
                 trace.add("[react] 第" + i + "轮：输出最终答案");
                 return action.finalAnswer();
             }
-            trace.add("[react] 第" + i + "轮：Action = " + action.toolName() + " " + action.args());
-            observation = tools.get(action.toolName()).apply(action.args());
-            trace.add("[react] 第" + i + "轮：Observation = "
-                    + observation.substring(0, Math.min(80, observation.length())) + "...");
+            trace.add("[react] 第" + i + "轮：Action = " + action.toolName());
+            try {
+                observation = tools.get(action.toolName()).apply(action.args());
+            } catch (RuntimeException e) {
+                trace.add("[react] 工具异常：" + e.getClass().getSimpleName());
+                return "系统繁忙，请稍后再试，或输入「转人工」由人工客服为您服务。";
+            }
+            trace.add("[react] 第" + i + "轮：已收到工具结果");
         }
         return "问题较复杂，已为您转人工客服跟进处理。";
     }
@@ -96,7 +100,7 @@ public class ReactAgent {
 
     private Action plan(String input, String observation, int iteration, List<String> trace) {
         if (realLlm) {
-            Action a = planByLlm(input, observation);
+            Action a = planByLlm(input, observation, trace);
             if (a != null) return a;
             trace.add("[react] LLM 规划失败，降级为规则规划");
         }
@@ -138,7 +142,7 @@ public class ReactAgent {
     }
 
     /** LLM 规划器：要求模型输出 JSON 动作 {"action": "...", "args": {...}} 或 {"final": "..."} */
-    private Action planByLlm(String input, String observation) {
+    private Action planByLlm(String input, String observation, List<String> trace) {
         String prompt = """
                 你是客服 Agent 的规划器。可用工具：search_product(keyword)、query_logistics(order_no)、
                 apply_refund(order_no, reason)、search_knowledge(query)。
@@ -159,7 +163,8 @@ public class ReactAgent {
                 if (v != null) args.put(key, v);
             }
             return Action.tool(tool, args);
-        } catch (Exception e) {
+        } catch (RuntimeException e) {
+            trace.add("[react] 规划异常：" + e.getClass().getSimpleName());
             return null;
         }
     }
