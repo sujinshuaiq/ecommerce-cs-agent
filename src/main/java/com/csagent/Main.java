@@ -28,6 +28,7 @@ import java.util.Scanner;
  *   /exit 或 /quit  退出
  *   /reset          开启新会话（清空上下文）
  *   /trace          查看上一轮对话的节点执行轨迹（可观测性）
+ *   /stats          查看当前进程的累计用量和估算费用
  *   其他任意文本     与客服 Agent 对话
  *
  * 环境变量：
@@ -38,6 +39,7 @@ import java.util.Scanner;
 public class Main {
 
     public static void main(String[] args) {
+        UsageReport usage = new UsageReport(System.getenv());
         System.out.println("======================================================");
         System.out.println("        电商智能客服 Agent（生产编排版 v2.0）");
         System.out.println("======================================================");
@@ -48,7 +50,11 @@ public class Main {
         // 此时不要配置 OPENAI_EMBEDDING_MODEL，知识库会自动使用离线向量。
         String embeddingModel = com.csagent.llm.EnvConfig.get("OPENAI_EMBEDDING_MODEL");
         EmbeddingClient embedding = (embeddingModel != null && OpenAiEmbeddingClient.available())
-                ? new OpenAiEmbeddingClient()
+                ? new OpenAiEmbeddingClient() {
+                    @Override protected void onResponse(int status, String body) {
+                        usage.record(true, status, body);
+                    }
+                }
                 : new HashEmbeddingClient();
         KnowledgeBaseService kb = new KnowledgeBaseService(embedding);
         kb.buildIndex();
@@ -57,7 +63,11 @@ public class Main {
         boolean online = OpenAiCompatibleClient.available();
         System.out.println("[环境] OPENAI_API_KEY：" + (online ? "已配置" : "未配置（离线模式）"));
         LlmClient llm = online
-                ? new OpenAiCompatibleClient()
+                ? new OpenAiCompatibleClient() {
+                    @Override protected void onResponse(int status, String body) {
+                        usage.record(false, status, body);
+                    }
+                }
                 : new MockLlmClient();
         System.out.println("[模型] " + (online ? "OpenAI 兼容接口" : llm.modelName()));
 
@@ -74,7 +84,7 @@ public class Main {
         List<String> lastReactTrace = new ArrayList<>();
 
         System.out.println("======================================================");
-        System.out.println("输入 /exit 退出，/reset 新会话，/trace 查看执行轨迹");
+        System.out.println("输入 /exit 退出，/reset 新会话，/trace 查看执行轨迹，/stats 查看用量");
         System.out.println("======================================================");
         System.out.println("\n小E：" + agent.chat("你好"));
 
@@ -96,6 +106,10 @@ public class Main {
                     System.out.println("小E：已为您开启新会话，请问有什么可以帮您？");
                     continue;
                 }
+                case "/stats" -> {
+                    System.out.println(usage.summary());
+                    continue;
+                }
                 case "/trace" -> {
                     System.out.println("---- 上一轮执行轨迹 ----");
                     List<String> trace = useReact ? lastReactTrace : agent.getLastTrace();
@@ -105,12 +119,14 @@ public class Main {
                 }
             }
 
+            long started = System.nanoTime();
             if (useReact) {
                 lastReactTrace.clear();
                 System.out.println("小E：" + reactAgent.run(input, agent.getContext(), lastReactTrace));
             } else {
                 System.out.println("小E：" + agent.chat(input));
             }
+            usage.turn(System.nanoTime() - started, useReact ? lastReactTrace : agent.getLastTrace());
         }
     }
 
