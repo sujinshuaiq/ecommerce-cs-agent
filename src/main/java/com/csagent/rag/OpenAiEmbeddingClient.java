@@ -57,12 +57,14 @@ public class OpenAiEmbeddingClient implements EmbeddingClient {
                     .POST(HttpRequest.BodyPublishers.ofString(body))
                     .build();
             var pending = http.sendAsync(req, HttpResponse.BodyHandlers.ofString());
-            HttpResponse<String> resp;
+            HttpResponse<String> resp = null;
             try {
                 resp = pending.get(req.timeout().orElseThrow().toMillis(), TimeUnit.MILLISECONDS);
             } catch (TimeoutException | InterruptedException e) {
                 pending.cancel(true);
                 throw e;
+            } finally {
+                onResponse(resp == null ? 0 : resp.statusCode(), resp == null ? "" : resp.body());
             }
             if (resp.statusCode() == 200) {
                 float[] v = parseEmbedding(resp.body());
@@ -80,6 +82,9 @@ public class OpenAiEmbeddingClient implements EmbeddingClient {
         }
         return fallback.embed(text);
     }
+
+    /** 可选用量统计。实现方仅提取 usage，不记录原始响应。 */
+    protected void onResponse(int status, String body) {}
 
     private void disableRemote(String reason) {
         remoteBroken = true;

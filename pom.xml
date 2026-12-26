@@ -35,6 +35,13 @@
                 <version>3.2.5</version>
                 <configuration>
                     <failIfNoTests>true</failIfNoTests>
+                    <environmentVariables>
+                        <CS_DEMO_BUYER>demo-a</CS_DEMO_BUYER>
+                        <CS_DESK_URL></CS_DESK_URL>
+                    </environmentVariables>
+                    <systemPropertyVariables>
+                        <cs.desk.testDir>${project.build.directory}/test-desk</cs.desk.testDir>
+                    </systemPropertyVariables>
                 </configuration>
             </plugin>
             <plugin>

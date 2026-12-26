@@ -21,7 +21,7 @@ public class IntentClassifier {
 
     static {
         KEYWORDS.put(Intent.HUMAN, List.of(
-                "转人工", "人工客服", "人工服务", "真人", "投诉", "找客服"));
+                "转人工", "人工客服", "人工服务", "真人", "投诉", "找客服", "人工进度", "人工回复"));
         KEYWORDS.put(Intent.RETURN_EXCHANGE, List.of(
                 "退货", "换货", "退款", "退换", "七天无理由", "7天无理由", "返修", "不要了", "退掉", "能退", "可以退"));
         KEYWORDS.put(Intent.LOGISTICS, List.of(
@@ -29,7 +29,8 @@ public class IntentClassifier {
         KEYWORDS.put(Intent.PRE_SALE, List.of(
                 "多少钱", "价格", "优惠", "促销", "打折", "优惠券", "有货吗", "有没有", "库存", "推荐",
                 "有卖", "卖吗", "能买到", "参数", "规格", "保修", "正品", "质量怎么样", "有什么颜色", "包邮",
-                "哪个", "哪款", "对比", "区别", "比较", "怎么样", "好不好", "介绍", "了解"));
+                "哪个", "哪款", "对比", "区别", "比较", "怎么样", "好不好", "介绍", "了解",
+                "预算", "差价", "帮我选", "怎么选", "vs", "谁便宜", "元以内", "不超过"));
         KEYWORDS.put(Intent.GREETING, List.of(
                 "你好", "您好", "在吗", "hi", "hello", "嗨", "早上好", "晚上好"));
         KEYWORDS.put(Intent.FAQ, List.of(

@@ -21,7 +21,7 @@ public class MockLlmClient implements LlmClient {
             case RETURN_EXCHANGE -> "关于您的退换货申请：\n" + toolOutput
                     + "\n\n还有其他可以帮您的吗？";
             case GREETING -> toolOutput;
-            case HUMAN -> "正在为您转接人工客服，请稍候……（当前排队 2 人）您的问题我已同步给人工客服，无需重复描述。";
+            case HUMAN -> "请输入「转人工」登记工单。";
             default -> "抱歉，我没有完全理解您的意思。我可以帮您：\n"
                     + "1. 售前咨询（商品、价格、优惠、库存）\n"
                     + "2. 物流查询（请提供订单号）\n"

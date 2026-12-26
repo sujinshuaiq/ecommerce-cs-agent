@@ -26,7 +26,12 @@ class ProductToolNode implements Node {
 
     @Override
     public String execute(AgentState state) {
-        state.setToolOutput(productService.searchByUserInput(state.getUserInput()));
+        String output = productService.searchByUserInput(state.getUserInput());
+        state.setToolOutput(output);
+        if (output.startsWith("现货推荐") || output.startsWith("商品对比")) {
+            state.setAnswer(output);
+            return "verify";
+        }
         return "compose";
     }
 }
