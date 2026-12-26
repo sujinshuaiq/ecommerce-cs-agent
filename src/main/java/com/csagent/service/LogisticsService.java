@@ -18,12 +18,17 @@ public class LogisticsService {
 
         StringBuilder sb = new StringBuilder();
         sb.append("订单号：").append(order.orderNo).append("\n");
-        switch (order.status) {
+        // 与退款写入使用相同的订单锁，整条回复使用一次读取的状态。
+        OrderStatus status;
+        synchronized (order) {
+            status = order.status;
+        }
+        switch (status) {
             case PAID -> sb.append("状态：已付款，仓库正在拣货打包，预计 24 小时内发货。");
             case SHIPPED, DELIVERED -> {
                 sb.append("承运商：").append(order.expressCompany)
                   .append("，运单号：").append(order.trackingNo).append("\n")
-                  .append("状态：").append(order.status == OrderStatus.DELIVERED ? "已签收" : "运输中").append("\n")
+                  .append("状态：").append(status == OrderStatus.DELIVERED ? "已签收" : "运输中").append("\n")
                   .append("最新轨迹：\n");
                 for (String t : order.traces) {
                     sb.append("  · ").append(t).append("\n");

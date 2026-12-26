@@ -58,6 +58,10 @@ class ScoreNode implements Node {
             return "compose_rag";
         }
         double top = hits.isEmpty() ? 0 : hits.get(0).score();
+        if (state.getIntent() == Intent.FAQ) {
+            state.addTraceNote(name(), "政策依据不足，不使用订单号联查物流");
+            return "fallback";
+        }
         state.addTraceNote(name(), String.format("最高分 %.2f < 阈值 %.2f，转工具联查", top, threshold));
         return "joint_query";
     }

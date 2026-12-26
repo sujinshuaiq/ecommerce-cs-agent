@@ -9,6 +9,9 @@ import com.csagent.rag.VectorStore.ScoredDoc;
 import com.csagent.service.LogisticsService;
 import com.csagent.service.ProductService;
 import com.csagent.service.RefundService;
+import com.csagent.workflow.AgentState;
+import com.csagent.workflow.WorkflowEngine;
+import com.csagent.workflow.WorkflowFactory;
 
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -35,6 +38,8 @@ public class ReactAgent {
     private final LlmClient llm;
     private final IntentClassifier classifier = new IntentClassifier();
     private final boolean realLlm;
+    private final WorkflowEngine refundWorkflow;
+    private final RefundService refunds;
 
     public ReactAgent(LlmClient llm,
                       ProductService productService,
@@ -43,15 +48,16 @@ public class ReactAgent {
                       KnowledgeBaseService kb) {
         this.llm = llm;
         this.realLlm = !(llm instanceof com.csagent.llm.MockLlmClient);
+        this.refundWorkflow = WorkflowFactory.create(kb, llm);
+        this.refunds = refundService;
 
         // ---- 工具注册表：Workflow 与 ReAct 共享 ----
         tools.put("search_product", args ->
                 productService.searchByUserInput(args.getOrDefault("keyword", "")));
         tools.put("query_logistics", args ->
                 logisticsService.queryLogistics(args.getOrDefault("order_no", "")));
-        tools.put("apply_refund", args ->
-                refundService.applyRefund(args.getOrDefault("order_no", ""),
-                        args.getOrDefault("reason", "七天无理由")));
+        // 模型可以提出退款建议，但其参数不能作为用户的确认。
+        tools.put("apply_refund", args -> "尚未提交，请由用户发起退款申请并确认。");
         tools.put("search_knowledge", args -> {
                 List<ScoredDoc> hits = kb.search(args.getOrDefault("query", ""), 2,
                         kb.getThreshold());
@@ -71,14 +77,27 @@ public class ReactAgent {
      * @param trace 输出参数：收集 Thought/Action/Observation 轨迹
      */
     public String run(String userInput, SessionContext ctx, List<String> trace) {
+        Intent intent = classifier.classify(userInput);
+        if (intent == Intent.RETURN_EXCHANGE || ctx.getPendingSlot() != SessionContext.PendingSlot.NONE
+                || ctx.getPendingOrderNo() != null || userInput.trim().startsWith("确认退款")) {
+            AgentState state = new AgentState(userInput.trim(), ctx, refunds) {};
+            refundWorkflow.run(state);
+            trace.addAll(state.getTrace());
+            return state.getAnswer();
+        }
+        // 人工与政策咨询走只读路径，模型仅基于检索结果生成答案。
+        boolean allowPlanning = realLlm && intent != Intent.HUMAN && intent != Intent.FAQ;
         String observation = null;
         for (int i = 1; i <= MAX_ITERATIONS; i++) {
-            Action action = plan(userInput, observation, i, trace);
+            Action action = plan(userInput, observation, allowPlanning, trace);
             if (action.isFinal()) {
                 trace.add("[react] 第" + i + "轮：输出最终答案");
                 return action.finalAnswer();
             }
             trace.add("[react] 第" + i + "轮：Action = " + action.toolName());
+            if ("apply_refund".equals(action.toolName())) {
+                return tools.get("apply_refund").apply(action.args());
+            }
             try {
                 observation = tools.get(action.toolName()).apply(action.args());
             } catch (RuntimeException e) {
@@ -98,8 +117,8 @@ public class ReactAgent {
         boolean isFinal() { return finalAnswer != null; }
     }
 
-    private Action plan(String input, String observation, int iteration, List<String> trace) {
-        if (realLlm) {
+    private Action plan(String input, String observation, boolean allowPlanning, List<String> trace) {
+        if (allowPlanning) {
             Action a = planByLlm(input, observation, trace);
             if (a != null) return a;
             trace.add("[react] LLM 规划失败，降级为规则规划");
@@ -124,13 +143,6 @@ public class ReactAgent {
                 if (no == null) yield Action.fin("请提供您的订单号（5~12 位数字），我马上为您查询物流。");
                 args.put("order_no", no);
                 yield Action.tool("query_logistics", args);
-            }
-            case RETURN_EXCHANGE -> {
-                String no = classifier.extractOrderNo(input);
-                if (no == null) yield Action.fin("请提供需要退换货的订单号及原因。");
-                args.put("order_no", no);
-                args.put("reason", "七天无理由");
-                yield Action.tool("apply_refund", args);
             }
             case HUMAN -> Action.fin("正在为您转接人工客服，请稍候……");
             case GREETING -> Action.fin("您好！我是智能客服小E，请问有什么可以帮您？");

@@ -15,11 +15,18 @@ class SlotFillNode implements Node {
     private final IntentClassifier classifier;
     private final LogisticsService logisticsService;
     private final RefundService refundService;
+    private final RefundConfirmation confirmation;
 
     SlotFillNode(IntentClassifier classifier, LogisticsService logisticsService, RefundService refundService) {
+        this(classifier, logisticsService, refundService, new RefundConfirmation(System::nanoTime));
+    }
+
+    SlotFillNode(IntentClassifier classifier, LogisticsService logisticsService, RefundService refundService,
+                 RefundConfirmation confirmation) {
         this.classifier = classifier;
         this.logisticsService = logisticsService;
         this.refundService = refundService;
+        this.confirmation = confirmation;
     }
 
     @Override
@@ -27,7 +34,26 @@ class SlotFillNode implements Node {
 
     @Override
     public String execute(AgentState state) {
-        return switch (state.getSession().getPendingSlot()) {
+        RefundService service = state.refundService == null ? refundService : state.refundService;
+        if (confirmation.handle(state, service)) return null;
+        if (state.getUserInput().startsWith("确认退款")) {
+            state.getSession().clearPending();
+            state.setIntent(classifier.classify(state.getUserInput()));
+            if (state.getIntent() == Intent.HUMAN || state.getIntent() == Intent.FAQ) return "intent";
+            state.setAnswer("确认内容不匹配，未提交。请重新提供退款订单和原因。");
+            return null;
+        }
+        PendingSlot pending = state.getSession().getPendingSlot();
+        if (pending != PendingSlot.NONE) {
+            Intent intent = classifier.classify(state.getUserInput());
+            state.setIntent(intent);
+            if (intent == Intent.HUMAN || intent == Intent.FAQ) {
+                state.getSession().clearPending();
+                state.addTraceNote(name(), "转人工或咨询政策，结束槽位补全");
+                return "intent";
+            }
+        }
+        return switch (pending) {
             case NONE -> "intent";
             case LOGISTICS_WAIT_ORDER_NO -> fillLogisticsOrder(state);
             case REFUND_WAIT_ORDER_NO -> fillRefundOrder(state);
@@ -53,14 +79,7 @@ class SlotFillNode implements Node {
             return repromptOrSwitchTopic(state, "请您提供需要退换货的订单号（5~12 位数字）。");
         }
         state.setOrderNo(orderNo);
-        String reason = refundService.extractReason(input);
-        if (reason != null) return applyRefund(state, orderNo, reason);
-
-        state.getSession().setPendingSlot(PendingSlot.REFUND_WAIT_REASON);
-        state.getSession().setPendingOrderNo(orderNo);
-        state.setAnswer("收到，订单号 " + orderNo + "。请问您申请退换货的原因是什么呢？"
-                + "（如：质量问题 / 不喜欢 / 拍错了 / 商品破损）");
-        return null;
+        return confirmation.prepare(state, orderNo, refundService.extractReason(input));
     }
 
     private String fillRefundReason(AgentState state) {
@@ -71,18 +90,11 @@ class SlotFillNode implements Node {
         }
         String newOrderNo = classifier.extractOrderNo(input);
         String orderNo = newOrderNo != null ? newOrderNo : state.getSession().getPendingOrderNo();
-        return applyRefund(state, orderNo, reason);
-    }
-
-    private String applyRefund(AgentState state, String orderNo, String reason) {
-        state.getSession().clearPending();
-        state.setIntent(Intent.RETURN_EXCHANGE);
-        state.setToolOutput(refundService.applyRefund(orderNo, reason));
-        return "compose";
+        return confirmation.prepare(state, orderNo, reason);
     }
 
     private String repromptOrSwitchTopic(AgentState state, String prompt) {
-        if (classifier.classify(state.getUserInput()) == Intent.UNKNOWN) {
+        if (state.getIntent() == Intent.UNKNOWN) {
             state.setAnswer(prompt);
             return null;
         }
@@ -109,7 +121,8 @@ class IntentNode implements Node {
 
     @Override
     public String execute(AgentState state) {
-        Intent intent = classifier.classify(state.getUserInput());
+        Intent intent = state.getIntent() == Intent.UNKNOWN
+                ? classifier.classify(state.getUserInput()) : state.getIntent();
         state.setIntent(intent);
         state.addTraceNote(name(), "识别为「" + intent.getLabel() + "」");
         return switch (intent) {

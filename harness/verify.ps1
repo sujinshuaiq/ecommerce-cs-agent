@@ -29,6 +29,8 @@ javac -J-XX:-UsePerfData --release 17 -encoding UTF-8 '-Xlint:all,-auxiliaryclas
 if ($LASTEXITCODE) { throw 'javac lint failed' }
 
 Write-Host '== test =='
+# 固定模拟买家，避免本地 CLI 切换账号影响回归用例。
+$env:CS_DEMO_BUYER = 'demo-a'
 & $Maven @mavenArgs test
 if ($LASTEXITCODE) { throw 'mvn test failed' }
 $load = java -XX:-UsePerfData '-Dfile.encoding=UTF-8' -cp target/classes com.csagent.perf.ConcurrentLoadTest
