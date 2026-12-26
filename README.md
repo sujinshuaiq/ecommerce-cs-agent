@@ -108,6 +108,12 @@ intent（意图识别 + 条件路由）
 2. Project SDK 选 17；
 3. 打开 `src/main/java/com/csagent/Main.java`，运行 `main` 方法。
 
+**开发与验收**
+
+从 `develop` 切出 `feature/<任务名>`，验收后通过 PR 合入 `develop`，发布时从 `develop` 向 `main` 提交 PR。
+`mvn test` 自动执行回归测试。测试仅使用模拟数据和本机回环 HTTP 服务，无需真实密钥。
+完整验收在仓库根目录运行 `pwsh -NoProfile -File ./harness/verify.ps1`，缓存齐全后可加 `-Offline`。详见 [AGENTS.md](AGENTS.md)。
+
 **命令行运行**：
 ```bash
 mvn -q package && java -jar target/ecommerce-cs-agent-1.0.0.jar
@@ -122,7 +128,7 @@ java -Dfile.encoding=UTF-8 -cp target/classes com.csagent.Main
 ## 6. 接入真实大模型（可选）
 
 ```bash
-export OPENAI_API_KEY="sk-xxxxxxxx"             # 必填；设置后自动启用真实 LLM + Embedding
+export OPENAI_API_KEY="sk-xxxxxxxx"             # 远程调用必填；Embedding 还需单独配置模型
 export OPENAI_BASE_URL="https://api.deepseek.com/v1"   # 选填，任意 OpenAI 兼容端点
 export OPENAI_MODEL="deepseek-chat"             # 选填
 export OPENAI_EMBEDDING_MODEL="text-embedding-v3"      # 选填；⚠️ 仅当你的端点确实提供该 Embedding 模型时才配置
@@ -148,10 +154,9 @@ OPENAI_API_KEY=sk-你的key;OPENAI_BASE_URL=https://dashscope.aliyuncs.com/compa
 
 > ⚠️ IDEA 环境变量框只认纯 `KEY=value`、分号分隔的格式，**不要写 `export`、不要加引号**
 > （代码已做兼容处理，能自动剥离误粘贴的 `export` 前缀和引号，但仍建议按标准格式填写）。
-> 启动后看控制台第一行：`[环境] OPENAI_API_KEY：已配置 sk-xxx****` 即表示读取成功；
-> `[模型] qwen3.8-flash @ https://...` 即表示真实大模型已启用。
+> 启动日志显示 `[环境] OPENAI_API_KEY：已配置` 和 `[模型] OpenAI 兼容接口` 时，程序已选择远程客户端。日志不会打印密钥片段和服务地址。
 
-LLM / Embedding 调用失败均自动降级为离线实现，对话不中断。
+聊天请求的总时限为 30 秒，包含响应体读取。仅当返回 502、503 或 504 且没有 `Retry-After` 时，在剩余时间允许的情况下等待 200 毫秒后重试一次。超时、限流、鉴权失败和无效回复直接降级到离线实现。工具执行失败不会触发退款重试。向量请求单独限时 30 秒，失败后沿用离线熔断策略。
 
 ## 7. 项目结构
 

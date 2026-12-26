@@ -153,7 +153,7 @@ class VerifyNode implements Node {
     public String execute(AgentState state) {
         List<String> bad = verifier.findHallucinations(state.getAnswer(), state);
         if (!bad.isEmpty()) {
-            state.addTraceNote(name(), "⚠ 检测到幻觉数据 " + bad + "，已替换为安全回复");
+            state.addTraceNote(name(), "⚠ 检测到 " + bad.size() + " 项无依据数据，已替换为安全回复");
             String facts = state.getToolOutput() != null ? state.getToolOutput()
                     : state.getRetrievedDocs().isEmpty() ? "" : state.getRetrievedDocs().get(0).chunk();
             state.setAnswer("为您查询到以下信息：\n" + facts

@@ -77,6 +77,8 @@ public class SlotFillTest {
         agent.getContext().setPendingOrderNo("10002");
         turn(agent, "破损", "系统繁忙，请稍后再试", NONE, null);
         check(agent.getLastTrace().stream().anyMatch(line -> line.endsWith("→ EXCEPTION")), "工具异常轨迹");
+        String trace = String.join("\n", agent.getLastTrace());
+        check(trace.contains("IllegalStateException") && !trace.contains("simulated failure"), "异常轨迹脱敏");
     }
 
     private static void turn(Agent agent, String input, String expected, PendingSlot slot, String orderNo) {
